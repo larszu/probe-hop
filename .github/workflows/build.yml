@@ -1,0 +1,42 @@
+name: Build
+
+# Builds the ROM with GBDK-2020, plays it headless in PyBoy and keeps ROM + screenshots.
+# A v-tag also publishes a release with the ROM.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: GBDK-2020 4.6.0
+        run: curl -fsSL https://github.com/gbdk-2020/gbdk-2020/releases/download/4.6.0/gbdk-linux64.tar.gz | tar xz
+      - name: Build
+        run: make GBDK_HOME=gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Play test
+        run: |
+          pip install pyboy pillow
+          python tests/play.py build/probe-hop.gb
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe-hop
+          path: |
+            build/probe-hop.gb
+            shots/*.png
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" build/probe-hop.gb shots/*.png --title "Probe Hop $GITHUB_REF_NAME" --notes "Game Boy ROM (DMG, MBC1+RAM+battery). Runs in Retro-Go on the ZOYI ZT703S (gb / tgbdual core) and in any Game Boy emulator."

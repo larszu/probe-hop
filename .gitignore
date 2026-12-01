@@ -1,0 +1,5 @@
+build/
+gbdk/
+shots/
+__pycache__/
+*.ram

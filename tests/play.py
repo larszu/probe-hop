@@ -1,0 +1,111 @@
+"""Plays Probe Hop headless in PyBoy and checks that it boots, climbs, ends and keeps the best score.
+
+Usage: python tests/play.py build/probe-hop.gb   (screenshots go to shots/)
+Reads variable addresses from the linker's .noi file next to the ROM.
+"""
+import io
+import os
+import sys
+
+from pyboy import PyBoy
+
+rom = sys.argv[1] if len(sys.argv) > 1 else "build/probe-hop.gb"
+noi = os.path.splitext(rom)[0] + ".noi"
+os.makedirs("shots", exist_ok=True)
+
+
+def symbols(path):
+    out = {}
+    for line in open(path):
+        parts = line.split()
+        if len(parts) == 3 and parts[0] == "DEF":
+            out[parts[1]] = int(parts[2], 16)
+    return out
+
+
+sym = symbols(noi)
+for name in ("_state", "_score", "_best"):
+    assert name in sym, f"{name} missing from {noi}"
+
+
+def header_ok(path):
+    d = open(path, "rb").read()
+    x = 0
+    for b in d[0x134:0x14D]:
+        x = (x - b - 1) & 0xFF
+    g = sum(d) - d[0x14E] - d[0x14F]
+    return d[0x14D] == x and ((d[0x14E] << 8) | d[0x14F]) == (g & 0xFFFF) and d[0x147] == 0x03
+
+
+assert header_ok(rom), "bad cartridge header (checksum or type)"
+
+ram = io.BytesIO(b"\x00" * 8192)
+
+
+def boot(ram_file):
+    pb = PyBoy(rom, window="null", ram_file=ram_file)
+    pb.set_emulation_speed(0)
+    return pb
+
+
+def u8(pb, name):
+    return pb.memory[sym[name]]
+
+
+def u16(pb, name):
+    a = sym[name]
+    return pb.memory[a] | (pb.memory[a + 1] << 8)
+
+
+def shot(pb, name):
+    pb.screen.image.save(f"shots/{name}.png")
+
+
+pb = boot(ram)
+pb.tick(90)
+assert u8(pb, "_state") == 0, "not on the title screen"
+shot(pb, "title")
+
+best_run = 0
+pb.button("start")
+pb.tick(20)
+assert u8(pb, "_state") == 1, "START did not begin a game"
+
+# Steer toward the platform under the probe: a crude bot that wiggles; good enough to climb a bit.
+frames, over, low_shot, high_shot = 0, False, False, False
+pattern = ["right"] * 25 + [None] * 10 + ["left"] * 25 + [None] * 10
+while frames < 20000:
+    key = pattern[(frames // 1) % len(pattern)]
+    if key:
+        pb.button_press(key)
+    pb.tick(1)
+    if key:
+        pb.button_release(key)
+    frames += 1
+    score = u16(pb, "_score")
+    best_run = max(best_run, score)
+    if not low_shot and score > 40:
+        shot(pb, "play-low")
+        low_shot = True
+    if not high_shot and score > 400:
+        shot(pb, "play-high")
+        high_shot = True
+    if u8(pb, "_state") == 2:
+        over = True
+        break
+
+assert best_run > 40, f"the probe never climbed (score {best_run})"
+assert over, "no game over within 20000 frames"
+pb.tick(30)
+shot(pb, "game-over")
+best = u16(pb, "_best")
+assert best == best_run, f"best {best} != run {best_run}"
+pb.stop(save=True)
+
+# The best score must survive a power cycle through cartridge RAM.
+ram.seek(0)
+pb = boot(ram)
+pb.tick(90)
+assert u16(pb, "_best") == best, "best score not restored from SRAM"
+pb.stop(save=False)
+print(f"ok: climbed {best_run} mV, game over after {frames} frames, best kept across reset")
