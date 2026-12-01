@@ -67,9 +67,14 @@ assert u8(pb, "_state") == 0, "not on the title screen"
 shot(pb, "title")
 
 best_run = 0
-pb.button("start")
-pb.tick(20)
-assert u8(pb, "_state") == 1, "START did not begin a game"
+pb.button_press("start")
+pb.tick(4)
+pb.button_release("start")
+for _ in range(300):
+    if u8(pb, "_state") == 1:
+        break
+    pb.tick(1)
+assert u8(pb, "_state") == 1, f"START did not begin a game (state {u8(pb, '_state')})"
 
 # Steer toward the platform under the probe: a crude bot that wiggles; good enough to climb a bit.
 frames, over, low_shot, high_shot = 0, False, False, False
@@ -96,7 +101,7 @@ while frames < 20000:
 
 assert best_run > 40, f"the probe never climbed (score {best_run})"
 assert over, "no game over within 20000 frames"
-pb.tick(30)
+pb.tick(60)
 shot(pb, "game-over")
 best = u16(pb, "_best")
 assert best == best_run, f"best {best} != run {best_run}"

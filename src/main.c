@@ -127,18 +127,20 @@ static const char *fmt5(uint16_t v) {
 }
 
 static void draw_grid(void) {
-  uint8_t x, y, t;
-  for (y = 0; y < 32; y++)
+  uint8_t x, y, row[32];
+  for (y = 0; y < 32; y++) {
     for (x = 0; x < 32; x++) {
-      if (y & 1) t = (x & 1) ? BG_BLANK : BG_VLINE;
-      else t = (x & 1) ? BG_HLINE : BG_CORNER;
-      set_bkg_tiles(x, y, 1, 1, &t);
+      if (y & 1) row[x] = (x & 1) ? BG_BLANK : BG_VLINE;
+      else row[x] = (x & 1) ? BG_HLINE : BG_CORNER;
     }
+    set_bkg_tiles(0, y, 32, 1, row);
+  }
 }
 
 static void clear_win(void) {
-  uint8_t x, y, t = BG_BLANK;
-  for (y = 0; y < 18; y++) for (x = 0; x < 20; x++) set_win_tiles(x, y, 1, 1, &t);
+  uint8_t x, y, row[20];
+  for (x = 0; x < 20; x++) row[x] = BG_BLANK;
+  for (y = 0; y < 18; y++) set_win_tiles(0, y, 20, 1, row);
 }
 
 // ---------------------------------------------------------------- sound
