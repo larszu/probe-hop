@@ -104,7 +104,7 @@ while frames < 30000:
     tx = target_x(pb)
     px = (s16(pb, "_px") >> 4) + 8
     key = None
-    if tx is not None and frames < 25000 and (frames // 600) % 7 != 6:  # every 7th 10 s: hands off
+    if tx is not None and best_run < 2000:  # play well up to 2000 mV, then let go to reach game over
         if tx > px + 3:
             key = "right"
         elif tx < px - 3:
@@ -127,7 +127,7 @@ while frames < 30000:
         over = True
         break
 
-assert best_run > 1500, f"the bot did not climb far (score {best_run})"
+assert best_run >= 2000, f"the bot did not climb far (score {best_run})"
 assert over, "no game over within 30000 frames"
 pb.tick(60)
 shot(pb, "game-over")

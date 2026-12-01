@@ -230,7 +230,7 @@ static void draw_sprites(void) {
   move_sprite(0, x, y); move_sprite(1, x + 8, y); move_sprite(2, x, y + 8); move_sprite(3, x + 8, y + 8);
   for (i = 0; i < NPLAT; i++) {
     s = 4 + i * 4;
-    if (!plats[i].alive || plats[i].y < -8 || plats[i].y > 144) {
+    if (!plats[i].alive || plats[i].y < -8 || plats[i].y > 128) {   // keep clear of the HUD row
       for (k = 0; k < 4; k++) move_sprite(s + k, 0, 0);
       continue;
     }
