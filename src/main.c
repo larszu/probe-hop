@@ -181,11 +181,11 @@ uint16_t score;          // pixels climbed
 #define T_NOISE 2
 #define T_SPRING 3
 typedef struct { int16_t y; uint8_t x; uint8_t type; int8_t dx; uint8_t alive; } Plat;
-static Plat plats[NPLAT];
+Plat plats[NPLAT];        // global: the play test reads it
 static int16_t top_y;    // y of the highest platform (screen px)
 
 // Player position and speed in 1/16 px.
-static int16_t px, py, vx, vy;
+int16_t px, py, vx, vy;    // global: the play test reads them
 #define FP 4
 #define GRAVITY 2
 #define JUMP (-72)       // apex about 81 px
