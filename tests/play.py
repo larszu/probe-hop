@@ -3,7 +3,6 @@
 Usage: python tests/play.py build/probe-hop.gb   (screenshots go to shots/)
 Reads variable addresses from the linker's .noi file next to the ROM.
 """
-import io
 import os
 import sys
 
@@ -39,11 +38,14 @@ def header_ok(path):
 
 assert header_ok(rom), "bad cartridge header (checksum or type)"
 
-ram = io.BytesIO(b"\x00" * 8192)
+# PyBoy keeps cartridge RAM in "<rom>.ram": saved by stop(save=True), loaded on the next boot.
+ram_path = rom + ".ram"
+if os.path.exists(ram_path):
+    os.remove(ram_path)
 
 
-def boot(ram_file):
-    pb = PyBoy(rom, window="null", ram_file=ram_file)
+def boot():
+    pb = PyBoy(rom, window="null")
     pb.set_emulation_speed(0)
     return pb
 
@@ -61,7 +63,7 @@ def shot(pb, name):
     pb.screen.image.save(f"shots/{name}.png")
 
 
-pb = boot(ram)
+pb = boot()
 pb.tick(90)
 assert u8(pb, "_state") == 0, "not on the title screen"
 shot(pb, "title")
@@ -108,8 +110,8 @@ assert best == best_run, f"best {best} != run {best_run}"
 pb.stop(save=True)
 
 # The best score must survive a power cycle through cartridge RAM.
-ram.seek(0)
-pb = boot(ram)
+assert os.path.exists(ram_path), "PyBoy wrote no cartridge RAM"
+pb = boot()
 pb.tick(90)
 assert u16(pb, "_best") == best, "best score not restored from SRAM"
 pb.stop(save=False)
