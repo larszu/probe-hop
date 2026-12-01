@@ -85,17 +85,23 @@ def s16(pb, name, off=0):
 
 
 def target_x(pb):
-    """Centre of the nearest live platform below the probe's feet (None if there is none)."""
+    """Where to steer: rising -> the closest platform above the feet that the jump can still reach;
+    falling (or nothing above) -> the closest platform below the feet."""
     feet = (s16(pb, "_py") >> 4) + 16
-    best = None
+    rising = s16(pb, "_vy") < 0
+    above, below = None, None
     for i in range(9):  # Plat = int16 y, uint8 x, type, int8 dx, alive -> 6 bytes
         base = i * 6
         y = s16(pb, "_plats", base)
         x = pb.memory[sym["_plats"] + base + 2]
-        alive = pb.memory[sym["_plats"] + base + 5]
-        if alive and feet - 4 <= y <= feet + 90 and (best is None or y < best[0]):
-            best = (y, x + 12)
-    return None if best is None else best[1]
+        if not pb.memory[sym["_plats"] + base + 5]:
+            continue
+        if feet - 75 < y < feet - 2 and (above is None or y > above[0]):
+            above = (y, x + 12)
+        if feet - 2 <= y <= feet + 100 and (below is None or y < below[0]):
+            below = (y, x + 12)
+    pick = above if rising and above else below
+    return None if pick is None else pick[1]
 
 
 # A bot that steers toward the next platform below; skill is capped so it eventually falls.
